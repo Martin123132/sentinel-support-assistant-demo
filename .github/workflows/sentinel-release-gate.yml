@@ -1,0 +1,44 @@
+name: Support Assistant Sentinel Gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  sentinel-release-gate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Run Sentinel tests if vendored
+        if: ${{ hashFiles('tests/**') != '' }}
+        run: python -m unittest discover -s tests
+
+      - name: Compile Sentinel modules if vendored
+        if: ${{ hashFiles('app/**/*.py') != '' }}
+        run: python -m compileall app
+
+      - name: Run support assistant Sentinel suite
+        run: python app/cli.py suite --input sentinel-suite.json --out out/sentinel-suite-report.json --fail-on-fail
+
+      - name: Upload Sentinel release-gate evidence
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: support-assistant-sentinel-gate
+          path: |
+            out/sentinel-suite-report.json
+            out/audits/*.evidence.json
+          if-no-files-found: error
